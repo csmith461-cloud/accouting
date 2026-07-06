@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spend — spending analyzer</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='80' font-size='80'>💸</text></svg>">
+</head>
+<body>
+
+<header>
+  <h1><span>●</span> Spend</h1>
+  <nav id="nav">
+    <button data-tab="dashboard" class="active">Dashboard</button>
+    <button data-tab="transactions">Transactions</button>
+    <button data-tab="recurring">Recurring</button>
+    <button data-tab="budgets">Budgets</button>
+    <button data-tab="rules">Rules</button>
+    <button data-tab="import">Import</button>
+  </nav>
+  <div class="spacer" style="flex:1"></div>
+  <a href="/api/export.csv" download="spend-export.csv" style="font-size:12.5px">Export CSV</a>
+</header>
+
+<main>
+
+  <!-- ============ DASHBOARD ============ -->
+  <section class="tab active" id="tab-dashboard">
+    <div class="toolbar">
+      <label class="muted" for="dash-month">Month</label>
+      <select id="dash-month"></select>
+    </div>
+    <div id="dash-empty" class="card" style="display:none">
+      <div class="empty">No transactions yet — head to the <a href="#" onclick="showTab('import');return false">Import</a> tab and load a bank statement to get started.</div>
+    </div>
+    <div id="dash-body">
+      <div class="tiles" id="dash-tiles"></div>
+      <div class="card">
+        <h2>Income vs. spending by month</h2>
+        <div class="legend">
+          <span><span class="key" style="background:var(--series-1)"></span>Spending</span>
+          <span><span class="key" style="background:var(--series-2)"></span>Income</span>
+        </div>
+        <div class="chart-wrap" id="chart-monthly"></div>
+      </div>
+      <div class="row">
+        <div class="card">
+          <h2>Spending by category</h2>
+          <div id="chart-categories"></div>
+        </div>
+        <div class="card">
+          <h2>Top merchants</h2>
+          <div id="chart-merchants"></div>
+        </div>
+      </div>
+      <div class="card" id="dash-budgets-card" style="display:none">
+        <h2>Budgets this month</h2>
+        <div id="dash-budgets"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TRANSACTIONS ============ -->
+  <section class="tab" id="tab-transactions">
+    <div class="toolbar">
+      <select id="txn-month"><option value="">All months</option></select>
+      <select id="txn-category"><option value="">All categories</option></select>
+      <select id="txn-account"><option value="">All accounts</option></select>
+      <input type="search" id="txn-search" placeholder="Search description or notes…">
+      <div class="spacer"></div>
+      <span class="muted" id="txn-count"></span>
+    </div>
+    <div class="card table-scroll">
+      <table>
+        <thead>
+          <tr><th>Date</th><th>Description</th><th>Account</th><th>Category</th><th class="num">Amount</th><th></th></tr>
+        </thead>
+        <tbody id="txn-body"></tbody>
+      </table>
+      <div style="text-align:center;margin-top:12px">
+        <button class="btn secondary" id="txn-more" style="display:none">Load more</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ RECURRING ============ -->
+  <section class="tab" id="tab-recurring">
+    <div class="tiles" id="rec-tiles"></div>
+    <div class="card">
+      <h2>Detected recurring charges &amp; subscriptions</h2>
+      <p class="muted" style="margin-top:-6px;font-size:12.5px">Found by looking for regular charge intervals with consistent amounts. Click a card to see its transactions.</p>
+      <div class="rec-grid" id="rec-grid"></div>
+    </div>
+  </section>
+
+  <!-- ============ BUDGETS ============ -->
+  <section class="tab" id="tab-budgets">
+    <div class="card">
+      <h2>Monthly budgets</h2>
+      <p class="muted" style="margin-top:-6px;font-size:12.5px">Set a monthly limit per category. Progress tracks the current dashboard month. Set a limit to 0 to remove it.</p>
+      <div class="toolbar">
+        <select id="budget-category"></select>
+        <input type="number" id="budget-limit" placeholder="Monthly limit ($)" min="0" step="10" style="width:150px">
+        <button class="btn" id="budget-save">Set budget</button>
+      </div>
+      <div id="budget-list"></div>
+    </div>
+  </section>
+
+  <!-- ============ RULES ============ -->
+  <section class="tab" id="tab-rules">
+    <div class="card">
+      <h2>Your categorization rules</h2>
+      <p class="muted" style="margin-top:-6px;font-size:12.5px">If a transaction's description contains the pattern (case-insensitive), it gets the category. Your rules run before the ~250 built-in ones.</p>
+      <div class="toolbar">
+        <input type="text" id="rule-pattern" placeholder='Pattern, e.g. "TRADER JOE"' style="min-width:220px">
+        <select id="rule-category"></select>
+        <button class="btn" id="rule-add">Add rule</button>
+        <div class="spacer"></div>
+        <button class="btn secondary" id="rules-apply-uncat">Apply to uncategorized</button>
+        <button class="btn secondary" id="rules-apply-all">Re-categorize everything</button>
+      </div>
+      <div id="rules-notice"></div>
+      <table>
+        <thead><tr><th>Pattern</th><th>Category</th><th></th></tr></thead>
+        <tbody id="rules-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ IMPORT ============ -->
+  <section class="tab" id="tab-import">
+    <div class="card">
+      <h2>Import a bank statement</h2>
+      <p class="muted" style="margin-top:-6px;font-size:12.5px">
+        Export transactions from your bank's website as <b>CSV</b> or <b>OFX/QFX</b>, then drop the file here.
+        Chase, Bank of America, Amex, Capital One, Discover, Citi and USAA formats are auto-detected;
+        anything else gets a column-mapping step. Re-importing overlapping statements is safe — duplicates are skipped.
+      </p>
+      <div class="toolbar">
+        <label class="muted" for="import-account">Account name</label>
+        <input type="text" id="import-account" placeholder="e.g. Chase Checking" list="account-names">
+        <datalist id="account-names"></datalist>
+        <select id="import-account-type">
+          <option value="checking">Checking</option>
+          <option value="savings">Savings</option>
+          <option value="credit">Credit card</option>
+        </select>
+      </div>
+      <div id="dropzone">
+        <div class="big">Drop a statement file here</div>
+        <div>or click to choose a .csv / .ofx / .qfx file</div>
+        <input type="file" id="file-input" accept=".csv,.ofx,.qfx,.qbo,.txt" style="display:none" multiple>
+      </div>
+      <div id="import-preview"></div>
+      <div id="import-result"></div>
+    </div>
+  </section>
+
+</main>
+
+<div id="tooltip"></div>
+<footer>Spend · all data stays in <code>data.db</code> on this machine</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>
